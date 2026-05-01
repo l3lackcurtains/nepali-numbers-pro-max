@@ -1,0 +1,281 @@
+# nepali-numbers-pro-max — LLM cheat sheet
+
+> Production-grade Nepali number / NPR currency utility for TypeScript / JavaScript.
+> Devanagari ↔ ASCII digits, Indian-style 3-2-2 grouping, NPR formatting, number↔words, paisa-safe BigInt math, ordinals, fractions, percentages, compact, NepaliMoney class.
+> Zero deps. ESM + CJS. TypeScript-first. Tree-shakeable.
+
+## TL;DR
+
+| You want… | Call |
+|---|---|
+| ASCII digits → Devanagari | `toDevanagariDigits("1234")` → `"१२३४"` |
+| Devanagari → ASCII | `toAsciiDigits("१२३४")` → `"1234"` |
+| Indian comma grouping | `groupNepali(12345678)` → `"1,23,45,678"` |
+| NPR English | `formatNPR(1234.56)` → `"Rs. 1,234.56"` |
+| NPR Nepali | `formatNPRDevanagari(1234.56)` → `"रु. १,२३४.५६"` |
+| Number → Nepali words | `toNepaliWords(125_000_00)` → `"एक करोड पच्चीस लाख"` |
+| Number → English (Indian) words | `toEnglishWordsNepaliSystem(125_000_00)` → `"one crore twenty-five lakh"` |
+| Currency words (cheque) | `toChequeStyleEnglish(1234.56)` |
+| Words → number | `parseNepaliWords("एक करोड पच्चीस लाख")` → `12500000n` |
+| Smart amount parser | `parseAmount("रु. १२,३४,५६७.८९")` |
+| Money class | `NepaliMoney.fromRupees(100).add(50).formatNPR()` |
+| Compact | `formatCompactNepali(125000)` → `"१.३ लाख"` |
+| Percent | `percentToNepaliWords(25)` → `"पच्चीस प्रतिशत"` |
+| Fraction | `fractionToNepaliWords(1, 2)` → `"आधा"` |
+| Ordinal | `toNepaliOrdinal(1)` → `"पहिलो"` |
+
+## Mental model (7 rules)
+
+1. **Functions split per language** (`*Nepali` / `*English…NepaliSystem`). No `{ locale }` option-bag.
+2. **Indian 3-2-2 grouping is the default** (`1,23,45,678`). Western 3-3-3 via `groupWestern`.
+3. **English words use Indian scale ladder** (`thousand → lakh → crore → arab → kharab → neel → padma → shankh → mahashankh`). NOT million/billion.
+4. **Money internally uses signed BigInt paisa**. `.rupees` accessor returns `number` (lossy past ~90 trillion).
+5. **Rounding default = `"half-up"`**. Use `"half-even"` (banker's) for tax/accounting.
+6. **Parsers accept Devanagari + ASCII + mixed scripts + accounting parens + NPR symbol prefix**. Errors via thrown `TypeError`/`RangeError`. Soft variants exist: `safeParseAmount`, `isValidAmount`.
+7. **Number range**: integer values up to **10²¹ (दश महाशंख)** supported via BigInt. `number` inputs limited to safe integer range.
+
+## Type signatures (verbatim)
+
+```ts
+// Digits
+function toDevanagariDigits(input: string | number | bigint): string;
+function toAsciiDigits(input: string | number | bigint): string;
+function toDevanagariChar(ch: string): string;
+function toAsciiChar(ch: string): string;
+function detectScript(s: string): "ascii" | "devanagari" | "mixed" | "none";
+function normalizeDigits(s: string, target: "ascii" | "devanagari"): string;
+function isAllAsciiDigits(s: string): boolean;
+function isAllDevanagariDigits(s: string): boolean;
+
+// Grouping
+interface GroupOptions { separator?: string; decimal?: string; }
+function groupNepali(n: number | bigint | string, options?: GroupOptions): string;
+function groupNepaliDevanagari(n: number | bigint | string, options?: GroupOptions): string;
+function groupWestern(n: number | bigint | string, options?: GroupOptions): string;
+function compareGrouping(n: number | bigint | string): { nepali: string; western: string };
+
+// Currency
+type NprSymbol = "Rs." | "रु." | "रू" | "₨" | "NPR";
+interface FormatNprOptions {
+  symbol?: NprSymbol | string;
+  precision?: number;
+  rounding?: RoundingMode;
+  symbolPosition?: "prefix" | "suffix";
+  symbolSpacing?: string;
+  devanagari?: boolean;
+  separator?: string;
+  decimal?: string;
+}
+function formatNPR(amount: number, options?: FormatNprOptions): string;
+function formatNPRDevanagari(amount: number, options?: Omit<FormatNprOptions, "devanagari">): string;
+function formatNPRAccounting(amount: number, options?: FormatNprOptions): string;
+function formatNPRCompact(amount: number, options?: FormatNprOptions & { precision?: number }): string;
+function stripNprSymbol(s: string): string;
+
+// Words
+function toNepaliWords(value: number | bigint | string): string;
+function toEnglishWordsNepaliSystem(value: number | bigint | string): string;
+function toNepaliCurrencyWords(amount: number): string;
+function toNepaliCurrencyWordsWithoutMatra(amount: number): string;
+function toNepaliCurrencyWordsBare(amount: number): string;
+function toEnglishCurrencyWordsNepaliSystem(amount: number): string;
+function toEnglishCurrencyWordsWithoutOnly(amount: number): string;
+function toEnglishCurrencyWordsBare(amount: number): string;
+function toChequeStyleEnglish(amount: number): string;
+
+// Words → number
+function parseNepaliWords(input: string): bigint;
+function parseEnglishWordsNepaliSystem(input: string): bigint;
+function parseNepaliCurrencyWords(input: string): { rupee: bigint; paisa: number; negative: boolean };
+function parseEnglishCurrencyWordsNepaliSystem(input: string): { rupee: bigint; paisa: number; negative: boolean };
+
+// Amount parsing
+interface ParsedAmount { paisa: bigint; value: number; raw: string; negative: boolean; }
+function parseAmount(raw: string): ParsedAmount;
+function safeParseAmount(raw: string): ParsedAmount | null;
+function isValidAmount(raw: string): boolean;
+function isValidNepaliDigitString(s: string): boolean;
+function isValidAsciiNumberString(s: string): boolean;
+function canonicalizeAmount(raw: string): string;
+
+// Rounding & paisa math
+type RoundingMode = "half-up" | "half-even" | "half-down" | "ceil" | "floor" | "trunc";
+function roundPaisa(amount: number, mode?: RoundingMode, precision?: number): number;
+function roundToScale(amount: number, scale: number, mode?: RoundingMode): number;
+function rupeeToPaisa(rupee: number): bigint;
+function paisaToRupee(paisa: bigint): number;
+interface RupeePaisa { rupee: bigint; paisa: number; negative: boolean; }
+function splitRupeePaisa(amount: number): RupeePaisa;
+function addAmount(a: number, b: number): number;
+function subtractAmount(a: number, b: number): number;
+function multiplyAmount(a: number, factor: number, mode?: RoundingMode): number;
+function divideAmount(a: number, divisor: number, mode?: RoundingMode): number;
+function splitAmount(amount: number, n: number): number[];
+function toFixedAmount(n: number, decimals?: number): number;
+
+// Compact
+interface CompactOptions { precision?: number; long?: boolean; }
+function formatCompactEnglish(value: number, options?: CompactOptions): string;
+function formatCompactNepali(value: number, options?: CompactOptions): string;
+
+// Percent
+interface PercentOptions { precision?: number; symbol?: string; }
+function formatPercent(value: number, options?: PercentOptions): string;
+function formatPercentDevanagari(value: number, options?: PercentOptions): string;
+function percentToNepaliWords(value: number): string;
+function percentToEnglishWords(value: number): string;
+
+// Fractions
+function fractionToNepaliWords(num: number, den: number): string;
+function fractionToEnglishWords(num: number, den: number): string;
+function decimalToNepaliFraction(value: number, tolerance?: number): string | null;
+
+// Ordinals
+function toNepaliOrdinal(n: number): string;
+function toEnglishOrdinal(n: number): string;
+
+// NepaliMoney class
+class NepaliMoney {
+  readonly paisa: bigint;
+  static fromRupees(rupee: number): NepaliMoney;
+  static fromPaisa(paisa: bigint | number): NepaliMoney;
+  static parse(s: string): NepaliMoney;
+  static zero(): NepaliMoney;
+  get rupees(): number;
+  get negative(): boolean;
+  get isZero(): boolean;
+  split(): RupeePaisa;
+  add(other: NepaliMoney | number): NepaliMoney;
+  subtract(other: NepaliMoney | number): NepaliMoney;
+  multiply(factor: number): NepaliMoney;
+  divide(divisor: number): NepaliMoney;
+  negate(): NepaliMoney;
+  abs(): NepaliMoney;
+  allocate(n: number): NepaliMoney[];
+  equals(other: NepaliMoney): boolean;
+  greaterThan(other: NepaliMoney): boolean;
+  lessThan(other: NepaliMoney): boolean;
+  compare(other: NepaliMoney): -1 | 0 | 1;
+  formatNPR(options?: FormatNprOptions): string;
+  formatNPRDevanagari(options?: Omit<FormatNprOptions, "devanagari">): string;
+  formatNPRAccounting(options?: FormatNprOptions): string;
+  formatCompact(options?: FormatNprOptions & { precision?: number }): string;
+  toNepaliWords(): string;
+  toEnglishWords(): string;
+  toString(): string;
+  toJSON(): string;
+}
+```
+
+## Common patterns
+
+### Invoice with 13% VAT
+
+```ts
+import { NepaliMoney } from "nepali-numbers-pro-max";
+const subtotal = NepaliMoney.fromRupees(50000);
+const total = subtotal.multiply(1.13);
+total.formatNPRDevanagari();   // "रु. ५६,५००.००"
+total.toNepaliWords();         // "छपन्न हजार पाँच सय रुपैयाँ मात्र"
+```
+
+### Round-trip word conversion
+
+```ts
+const n = 12500000;
+parseNepaliWords(toNepaliWords(n)) === BigInt(n);   // true
+parseEnglishWordsNepaliSystem(toEnglishWordsNepaliSystem(n)) === BigInt(n);
+```
+
+### Bill split with no rupee lost
+
+```ts
+NepaliMoney.fromRupees(10).allocate(3);
+// [3.34, 3.33, 3.33]  — sums to exactly 10
+```
+
+### Reading user input
+
+```ts
+parseAmount("रु. १२,३४,५६७.८९").value;   // 1234567.89
+parseAmount("(Rs. 100.00)").negative;     // true (accounting parens)
+safeParseAmount("not a number");           // null
+```
+
+### NPR symbol presets
+
+```ts
+formatNPR(100, { symbol: "Rs." });    // "Rs. 100.00"
+formatNPR(100, { symbol: "रु." });    // "रु. 100.00"
+formatNPR(100, { symbol: "NPR" });    // "NPR 100.00"
+formatNPR(100, { symbol: "₨" });      // "₨ 100.00"
+formatNPR(100, { symbol: "रू" });     // "रू 100.00"
+```
+
+## Anti-patterns
+
+| Don't | Do |
+|---|---|
+| `0.1 + 0.2` for money math | `addAmount(0.1, 0.2)` or `NepaliMoney` |
+| `n.toLocaleString("en-IN")` | `groupNepali(n)` (no Intl dependency, works everywhere) |
+| `formatNPR(n, { locale: "ne" })` | `formatNPRDevanagari(n)` (no locale option-bag) |
+| `toNepaliWords(n).split(" ")[0]` | use `splitIndianGroups` from internal util — but generally prefer the structured `parseNepaliCurrencyWords` |
+| Treat `.rupees` as exact for huge values | use `.paisa` (BigInt) past 90 trillion rupees |
+| Pass `Infinity` / `NaN` | guarded with `RangeError` — wrap in try/catch or pre-validate |
+
+## Error contract
+
+- **`TypeError`** on type mismatches and unparseable input strings.
+- **`RangeError`** on non-finite numbers, negative/zero divisors, out-of-range indexing.
+- **`safeParseAmount(s)`** is the soft variant — returns `null` instead of throwing.
+- All other functions throw eagerly so call-sites don't silently corrupt data.
+
+## Imports cheat sheet
+
+```ts
+// Most common
+import {
+  toDevanagariDigits, toAsciiDigits,
+  groupNepali, groupNepaliDevanagari,
+  formatNPR, formatNPRDevanagari, formatNPRAccounting, formatNPRCompact,
+  toNepaliWords, toEnglishWordsNepaliSystem,
+  toNepaliCurrencyWords, toEnglishCurrencyWordsNepaliSystem, toChequeStyleEnglish,
+  parseNepaliWords, parseEnglishWordsNepaliSystem,
+  parseAmount, safeParseAmount, canonicalizeAmount, isValidAmount,
+  rupeeToPaisa, paisaToRupee, addAmount, subtractAmount, multiplyAmount, divideAmount, splitAmount,
+  roundPaisa, roundToScale,
+  formatCompactNepali, formatCompactEnglish,
+  formatPercent, formatPercentDevanagari, percentToNepaliWords, percentToEnglishWords,
+  fractionToNepaliWords, fractionToEnglishWords, decimalToNepaliFraction,
+  toNepaliOrdinal, toEnglishOrdinal,
+  NepaliMoney,
+} from "nepali-numbers-pro-max";
+
+// Types
+import type {
+  DigitScript, NprSymbol, NumberScale, ParsedAmount, RoundingMode, RupeePaisa,
+} from "nepali-numbers-pro-max";
+
+// Constants
+import {
+  DEVANAGARI_DIGITS, ASCII_DIGITS, SCALES,
+  NEPALI_ONES, ENGLISH_ONES, ENGLISH_TENS, NEPALI_HUNDRED,
+  RUPEE_WORD_NE, RUPEE_WORD_EN, PAISA_WORD_NE, PAISA_WORD_EN,
+  MATRA_NE, ONLY_EN, NEGATIVE_NE, NEGATIVE_EN, AND_NE, AND_EN,
+  NEPALI_ORDINALS_LOW, NEPALI_FRACTIONS_TABLE,
+} from "nepali-numbers-pro-max";
+```
+
+## Indian scale ladder (verbatim)
+
+| Power | Devanagari | English | Comma at |
+|---|---|---|---|
+| 10³ | हजार | thousand | thousands |
+| 10⁵ | लाख | lakh | 1,00,000 |
+| 10⁷ | करोड | crore | 1,00,00,000 |
+| 10⁹ | अर्ब | arab | 1,00,00,00,000 |
+| 10¹¹ | खर्ब | kharab | 1,00,00,00,00,000 |
+| 10¹³ | नील | neel | 1,00,00,00,00,00,000 |
+| 10¹⁵ | पद्म | padma | 1,00,00,00,00,00,00,000 |
+| 10¹⁷ | शंख | shankh | 1,00,00,00,00,00,00,00,000 |
+| 10¹⁹ | महाशंख | mahashankh | 1,00,00,00,00,00,00,00,00,000 |
