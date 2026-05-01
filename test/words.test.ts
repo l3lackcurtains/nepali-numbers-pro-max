@@ -3,10 +3,12 @@ import {
   toChequeStyleEnglish,
   toEnglishCurrencyWordsBare,
   toEnglishCurrencyWordsNepaliSystem,
+  toEnglishCurrencyWordsWithSymbol,
   toEnglishWordsNepaliSystem,
   toNepaliCurrencyWords,
   toNepaliCurrencyWordsBare,
   toNepaliCurrencyWordsWithoutMatra,
+  toNepaliCurrencyWordsWithSymbol,
   toNepaliWords,
 } from "../src/index.js";
 
@@ -125,6 +127,46 @@ describe("toChequeStyleEnglish", () => {
   it("capitalizes for cheque", () => {
     expect(toChequeStyleEnglish(1234.56)).toBe(
       "One thousand two hundred thirty-four rupees fifty-six paisa Only",
+    );
+  });
+});
+
+describe("toNepaliCurrencyWordsWithSymbol", () => {
+  it("default रु. prefix (cheque format)", () => {
+    expect(toNepaliCurrencyWordsWithSymbol(150000.50)).toBe(
+      "रु. एक लाख पचास हजार रुपैयाँ पचास पैसा मात्र",
+    );
+  });
+
+  it("integer rupees with default symbol", () => {
+    expect(toNepaliCurrencyWordsWithSymbol(150000)).toBe(
+      "रु. एक लाख पचास हजार रुपैयाँ मात्र",
+    );
+  });
+
+  it("custom symbol", () => {
+    expect(toNepaliCurrencyWordsWithSymbol(100, "NPR")).toBe(
+      "NPR एक सय रुपैयाँ मात्र",
+    );
+  });
+
+  it("negative carries through after symbol", () => {
+    expect(toNepaliCurrencyWordsWithSymbol(-100)).toBe(
+      "रु. ऋणात्मक एक सय रुपैयाँ मात्र",
+    );
+  });
+});
+
+describe("toEnglishCurrencyWordsWithSymbol", () => {
+  it("default Rs. prefix", () => {
+    expect(toEnglishCurrencyWordsWithSymbol(150000.50)).toBe(
+      "Rs. one lakh fifty thousand rupees fifty paisa only",
+    );
+  });
+
+  it("custom symbol", () => {
+    expect(toEnglishCurrencyWordsWithSymbol(100, "NPR")).toBe(
+      "NPR one hundred rupees only",
     );
   });
 });

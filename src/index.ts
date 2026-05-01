@@ -111,10 +111,12 @@ export {
   toEnglishCurrencyWordsBare,
   toEnglishCurrencyWordsNepaliSystem,
   toEnglishCurrencyWordsWithoutOnly,
+  toEnglishCurrencyWordsWithSymbol,
   toEnglishWordsNepaliSystem,
   toNepaliCurrencyWords,
   toNepaliCurrencyWordsBare,
   toNepaliCurrencyWordsWithoutMatra,
+  toNepaliCurrencyWordsWithSymbol,
   toNepaliWords,
 } from "./words.js";
 

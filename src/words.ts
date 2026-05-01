@@ -37,7 +37,13 @@ import {
   SCALES,
 } from "./constants.js";
 import { splitRupeePaisa } from "./round.js";
+import type { NprSymbol } from "./types.js";
 import { absBigInt, ensureFiniteNumber, splitIndianGroups } from "./util.js";
+
+/** Default symbol for the *WithSymbol Nepali variant. */
+const DEFAULT_NE_SYMBOL: NprSymbol = "रु.";
+/** Default symbol for the *WithSymbol English variant. */
+const DEFAULT_EN_SYMBOL: NprSymbol = "Rs.";
 
 // ---------- Nepali words ----------
 
@@ -107,6 +113,24 @@ export function toNepaliCurrencyWordsWithoutMatra(amount: number): string {
 export function toNepaliCurrencyWordsBare(amount: number): string {
   const split = splitRupeePaisa(amount);
   return formatNeCurrencyWords(split, false, false);
+}
+
+/**
+ * Currency words prefixed with an NPR symbol (default `रु.`) — the canonical
+ * cheque format used on Nepali invoices.
+ *
+ * @example
+ * toNepaliCurrencyWordsWithSymbol(150000.50);
+ * // "रु. एक लाख पचास हजार रुपैयाँ पचास पैसा मात्र"
+ *
+ * toNepaliCurrencyWordsWithSymbol(150000, "NPR");
+ * // "NPR एक लाख पचास हजार रुपैयाँ मात्र"
+ */
+export function toNepaliCurrencyWordsWithSymbol(
+  amount: number,
+  symbol: NprSymbol | string = DEFAULT_NE_SYMBOL,
+): string {
+  return `${symbol} ${toNepaliCurrencyWords(amount)}`;
 }
 
 function formatNeCurrencyWords(
@@ -198,6 +222,23 @@ export function toEnglishCurrencyWordsWithoutOnly(amount: number): string {
 export function toEnglishCurrencyWordsBare(amount: number): string {
   const split = splitRupeePaisa(amount);
   return formatEnCurrencyWords(split, false, false);
+}
+
+/**
+ * English currency words prefixed with an NPR symbol (default `Rs.`).
+ *
+ * @example
+ * toEnglishCurrencyWordsWithSymbol(150000.50);
+ * // "Rs. one lakh fifty thousand rupees fifty paisa only"
+ *
+ * toEnglishCurrencyWordsWithSymbol(150000, "NPR");
+ * // "NPR one lakh fifty thousand rupees only"
+ */
+export function toEnglishCurrencyWordsWithSymbol(
+  amount: number,
+  symbol: NprSymbol | string = DEFAULT_EN_SYMBOL,
+): string {
+  return `${symbol} ${toEnglishCurrencyWordsNepaliSystem(amount)}`;
 }
 
 function formatEnCurrencyWords(

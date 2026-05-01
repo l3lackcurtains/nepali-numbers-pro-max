@@ -1,6 +1,6 @@
 {
   "name": "nepali-numbers-pro-max",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "नेपाली number / NPR currency library for the Nepali developer community. Devanagari ↔ ASCII digits, Indian-style lakh/crore/arab grouping, NPR formatting, number → words (एक करोड पच्चीस लाख…), words → number, ordinals, fractions, compact, paisa-safe BigInt math, ordinals, percentages. TypeScript-first, zero deps, ESM+CJS.",
   "type": "module",
   "main": "./dist/index.cjs",

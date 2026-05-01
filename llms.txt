@@ -15,7 +15,8 @@
 | NPR Nepali | `formatNPRDevanagari(1234.56)` → `"रु. १,२३४.५६"` |
 | Number → Nepali words | `toNepaliWords(125_000_00)` → `"एक करोड पच्चीस लाख"` |
 | Number → English (Indian) words | `toEnglishWordsNepaliSystem(125_000_00)` → `"one crore twenty-five lakh"` |
-| Currency words (cheque) | `toChequeStyleEnglish(1234.56)` |
+| Currency words (cheque, Nepali) | `toNepaliCurrencyWordsWithSymbol(150000.50)` → `"रु. एक लाख पचास हजार रुपैयाँ पचास पैसा मात्र"` |
+| Currency words (cheque, English) | `toChequeStyleEnglish(1234.56)` or `toEnglishCurrencyWordsWithSymbol(1234.56)` |
 | Words → number | `parseNepaliWords("एक करोड पच्चीस लाख")` → `12500000n` |
 | Smart amount parser | `parseAmount("रु. १२,३४,५६७.८९")` |
 | Money class | `NepaliMoney.fromRupees(100).add(50).formatNPR()` |
@@ -78,9 +79,11 @@ function toEnglishWordsNepaliSystem(value: number | bigint | string): string;
 function toNepaliCurrencyWords(amount: number): string;
 function toNepaliCurrencyWordsWithoutMatra(amount: number): string;
 function toNepaliCurrencyWordsBare(amount: number): string;
+function toNepaliCurrencyWordsWithSymbol(amount: number, symbol?: NprSymbol | string): string;
 function toEnglishCurrencyWordsNepaliSystem(amount: number): string;
 function toEnglishCurrencyWordsWithoutOnly(amount: number): string;
 function toEnglishCurrencyWordsBare(amount: number): string;
+function toEnglishCurrencyWordsWithSymbol(amount: number, symbol?: NprSymbol | string): string;
 function toChequeStyleEnglish(amount: number): string;
 
 // Words → number
@@ -239,7 +242,8 @@ import {
   groupNepali, groupNepaliDevanagari,
   formatNPR, formatNPRDevanagari, formatNPRAccounting, formatNPRCompact,
   toNepaliWords, toEnglishWordsNepaliSystem,
-  toNepaliCurrencyWords, toEnglishCurrencyWordsNepaliSystem, toChequeStyleEnglish,
+  toNepaliCurrencyWords, toNepaliCurrencyWordsWithSymbol,
+  toEnglishCurrencyWordsNepaliSystem, toEnglishCurrencyWordsWithSymbol, toChequeStyleEnglish,
   parseNepaliWords, parseEnglishWordsNepaliSystem,
   parseAmount, safeParseAmount, canonicalizeAmount, isValidAmount,
   rupeeToPaisa, paisaToRupee, addAmount, subtractAmount, multiplyAmount, divideAmount, splitAmount,
