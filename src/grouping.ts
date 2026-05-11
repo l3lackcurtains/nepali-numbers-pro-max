@@ -58,14 +58,8 @@ function splitParts(
 /** Apply 3-2-2-2 grouping to a digit string `intPart` (no sign, no decimal). */
 function applyIndianGrouping(intPart: string, sep: string): string {
   if (intPart.length <= 3) return intPart;
-  const last3 = intPart.slice(-3);
-  const rest = intPart.slice(0, -3);
-  // Group `rest` from the right in 2s.
-  const groups: string[] = [];
-  for (let i = rest.length; i > 0; i -= 2) {
-    groups.unshift(rest.slice(Math.max(0, i - 2), i));
-  }
-  return groups.join(sep) + sep + last3;
+  const rest = intPart.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, sep);
+  return rest + sep + intPart.slice(-3);
 }
 
 /** Apply 3-3-3 (Western) grouping to a digit string. */
