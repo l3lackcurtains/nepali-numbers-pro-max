@@ -4,6 +4,7 @@
  */
 
 import { ASCII_DIGITS, DEVANAGARI_DIGITS } from "./constants.js";
+import { expandExponential } from "./decimal.js";
 
 /** Convert a single Devanagari digit char to its ASCII counterpart, or `null`. */
 export function devanagariCharToAscii(ch: string): string | null {
@@ -25,11 +26,6 @@ export function isAsciiDigit(ch: string): boolean {
 /** True if `ch` is a Devanagari digit (`०`-`९`). */
 export function isDevanagariDigit(ch: string): boolean {
   return ch.length === 1 && DEVANAGARI_DIGITS.indexOf(ch) >= 0;
-}
-
-/** True if `ch` is any digit (ASCII or Devanagari). */
-export function isAnyDigit(ch: string): boolean {
-  return isAsciiDigit(ch) || isDevanagariDigit(ch);
 }
 
 /** Coerce input to a finite number, or throw a clear error. */
@@ -65,20 +61,13 @@ export function absBigInt(value: number | bigint | string): {
   if (s.length === 0) {
     throw new TypeError("absBigInt: empty string");
   }
-  if (s.startsWith("-")) {
-    return { abs: BigInt(s.slice(1)), negative: true };
+  const m = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(expandExponential(s));
+  if (!m) {
+    throw new TypeError(`absBigInt: expected a numeric string, got "${value}"`);
   }
-  if (s.startsWith("+")) {
-    return { abs: BigInt(s.slice(1)), negative: false };
-  }
-  return { abs: BigInt(s), negative: false };
-}
-
-/** BigInt power. (`base ** exp` is supported but `BigInt` literals require `n`.) */
-export function bigPow10(n: number): bigint {
-  let r = 1n;
-  for (let i = 0; i < n; i++) r *= 10n;
-  return r;
+  // Fractional digits are truncated (toward zero), matching the number path.
+  const magnitude = BigInt(m[2]!);
+  return { abs: magnitude, negative: m[1] === "-" };
 }
 
 /**

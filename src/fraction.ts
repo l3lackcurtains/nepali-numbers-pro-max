@@ -11,10 +11,34 @@ import { NEPALI_FRACTIONS_TABLE } from "./constants.js";
 import { ensureFiniteNumber } from "./util.js";
 import { toNepaliWords, toEnglishWordsNepaliSystem } from "./words.js";
 
+/** Greatest common divisor of two non-negative integers. */
+function gcd(a: number, b: number): number {
+  let x = a;
+  let y = b;
+  while (y !== 0) {
+    const t = y;
+    y = x % y;
+    x = t;
+  }
+  return x;
+}
+
+/**
+ * Reduce `num/den` to its lowest terms. `2/4` and `1/2` are the same
+ * fraction and must produce the same words.
+ */
+function reduceFraction(num: number, den: number): { num: number; den: number } {
+  if (num === 0) return { num, den };
+  const divisor = gcd(num, den);
+  return divisor === 1 ? { num, den } : { num: num / divisor, den: den / divisor };
+}
+
 /**
  * Convert a fraction `num/den` to Nepali words.
  * Common forms (1/2 = आधा, 1/4 = एक चौथाइ, 3/4 = तीन चौथाइ, 1/3, 2/3) use
  * curated words; everything else falls back to `"<num> भाग <den>"`.
+ *
+ * The fraction is reduced first, so `2/4` is spelled like `1/2`.
  */
 export function fractionToNepaliWords(num: number, den: number): string {
   ensureFiniteNumber(num, "fractionToNepaliWords");
@@ -25,8 +49,9 @@ export function fractionToNepaliWords(num: number, den: number): string {
   if (den === 0) throw new RangeError("fractionToNepaliWords: denominator is zero");
 
   const negative = (num < 0) !== (den < 0);
-  const a = Math.abs(num);
-  const b = Math.abs(den);
+  const reduced = reduceFraction(Math.abs(num), Math.abs(den));
+  const a = reduced.num;
+  const b = reduced.den;
   const match = NEPALI_FRACTIONS_TABLE.find((f) => f.num === a && f.den === b);
   const body = match ? match.word : `${toNepaliWords(a)} भाग ${toNepaliWords(b)}`;
   return negative ? `ऋणात्मक ${body}` : body;
@@ -44,8 +69,9 @@ export function fractionToEnglishWords(num: number, den: number): string {
   }
   if (den === 0) throw new RangeError("fractionToEnglishWords: denominator is zero");
   const negative = (num < 0) !== (den < 0);
-  const a = Math.abs(num);
-  const b = Math.abs(den);
+  const reduced = reduceFraction(Math.abs(num), Math.abs(den));
+  const a = reduced.num;
+  const b = reduced.den;
   const COMMON: Record<string, string> = {
     "1/2": "half",
     "1/3": "one third",
@@ -62,6 +88,8 @@ export function fractionToEnglishWords(num: number, den: number): string {
  * Convert a decimal value to its closest common Nepali fraction word, if any
  * matches within tolerance; otherwise returns `null`.
  *
+ * Negative values keep their sign: `-0.5` → `"ऋणात्मक आधा"`.
+ *
  * @example
  * decimalToNepaliFraction(0.5)    // "आधा"
  * decimalToNepaliFraction(0.75)   // "तीन चौथाइ"
@@ -72,8 +100,11 @@ export function decimalToNepaliFraction(
   tolerance = 0.001,
 ): string | null {
   ensureFiniteNumber(value, "decimalToNepaliFraction");
+  const magnitude = Math.abs(value);
   for (const f of NEPALI_FRACTIONS_TABLE) {
-    if (Math.abs(value - f.num / f.den) <= tolerance) return f.word;
+    if (Math.abs(magnitude - f.num / f.den) <= tolerance) {
+      return value < 0 ? `ऋणात्मक ${f.word}` : f.word;
+    }
   }
   return null;
 }

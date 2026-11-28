@@ -45,6 +45,23 @@ const DEFAULT_NE_SYMBOL: NprSymbol = "रु.";
 /** Default symbol for the *WithSymbol English variant. */
 const DEFAULT_EN_SYMBOL: NprSymbol = "Rs.";
 
+/**
+ * Largest value the Indian scale ladder can spell out: 99 महाशंख … 99 हजार 999
+ * (i.e. 10²¹ − 1). Anything larger needs a scale name this ladder does not
+ * have, so it is rejected loudly instead of producing a broken sentence.
+ */
+const MAX_SPELLABLE = 999999999999999999999n;
+
+/** Throw a descriptive error for values the scale ladder cannot represent. */
+function assertSpellable(abs: bigint, fnName: string): void {
+  if (abs > MAX_SPELLABLE) {
+    throw new RangeError(
+      `${fnName}: ${abs.toString()} is beyond the महाशंख scale ladder ` +
+        `(maximum ${MAX_SPELLABLE.toString()})`,
+    );
+  }
+}
+
 // ---------- Nepali words ----------
 
 /** Convert 0–99 to Nepali words via the lookup table. */
@@ -77,6 +94,7 @@ function neUnder1000(n: number): string {
 export function toNepaliWords(value: number | bigint | string): string {
   if (typeof value === "number") ensureFiniteNumber(value, "toNepaliWords");
   const { abs, negative } = absBigInt(value);
+  assertSpellable(abs, "toNepaliWords");
   if (abs === 0n) return NEPALI_ONES[0]!; // शून्य
   const { small, pairs } = splitIndianGroups(abs);
   const parts: string[] = [];
@@ -189,6 +207,7 @@ function enUnder1000(n: number): string {
 export function toEnglishWordsNepaliSystem(value: number | bigint | string): string {
   if (typeof value === "number") ensureFiniteNumber(value, "toEnglishWordsNepaliSystem");
   const { abs, negative } = absBigInt(value);
+  assertSpellable(abs, "toEnglishWordsNepaliSystem");
   if (abs === 0n) return ENGLISH_ONES[0]!; // zero
   const { small, pairs } = splitIndianGroups(abs);
   const parts: string[] = [];

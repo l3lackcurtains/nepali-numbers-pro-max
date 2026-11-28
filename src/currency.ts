@@ -17,6 +17,7 @@
  * formatNPRAccounting(-500)         // "(Rs. 500.00)"
  */
 
+import { formatDecimalParts, roundDecimalParts, toDecimalParts } from "./decimal.js";
 import { toDevanagariDigits } from "./digits.js";
 import { groupNepali } from "./grouping.js";
 import { roundPaisa } from "./round.js";
@@ -63,15 +64,19 @@ export function formatNPR(amount: number, options: FormatNprOptions = {}): strin
     decimal,
   } = options;
   ensureFiniteNumber(amount, "formatNPR");
-  const rounded = roundPaisa(amount, rounding, precision);
-  const negative = rounded < 0;
-  const fixedStr = Math.abs(rounded).toFixed(precision);
+  if (!Number.isInteger(precision) || precision < 0) {
+    throw new RangeError(
+      `formatNPR: precision must be a non-negative integer, got ${precision}`,
+    );
+  }
+  const parts = roundDecimalParts(toDecimalParts(amount), precision, rounding);
+  const fixedStr = formatDecimalParts({ ...parts, negative: false }, precision);
   const grouped = groupNepali(fixedStr, { separator, decimal });
   const digits = devanagari ? toDevanagariDigits(grouped) : grouped;
   const body = symbolPosition === "prefix"
     ? `${symbol}${symbolSpacing}${digits}`
     : `${digits}${symbolSpacing}${symbol}`;
-  return negative ? `-${body}` : body;
+  return parts.negative ? `-${body}` : body;
 }
 
 /**
@@ -89,7 +94,7 @@ export function formatNPRDevanagari(
 
 /**
  * Accounting style — negatives wrapped in parentheses (no minus sign), as on
- * balance sheets. Trailing space before `)` matches the GAAP convention.
+ * balance sheets.
  *
  * @example
  * formatNPRAccounting(-500)        // "(Rs. 500.00)"
@@ -119,7 +124,13 @@ export function formatNPRCompact(
   amount: number,
   options: FormatNprOptions & { precision?: number } = {},
 ): string {
-  const { symbol = "Rs.", symbolSpacing = " ", precision = 1 } = options;
+  const {
+    symbol = "Rs.",
+    symbolSpacing = " ",
+    symbolPosition = "prefix",
+    devanagari = false,
+    precision = 1,
+  } = options;
   ensureFiniteNumber(amount, "formatNPRCompact");
   const sign = amount < 0 ? "-" : "";
   const abs = Math.abs(amount);
@@ -134,20 +145,34 @@ export function formatNPRCompact(
     [1e5, "L"],   // lakh
     [1e3, "K"],   // thousand
   ];
+  let body: string | undefined;
   for (const [base, suffix] of SCALES_EN) {
     if (abs >= base) {
-      const v = roundPaisa(abs / base, "half-up", precision);
-      return `${sign}${symbol}${symbolSpacing}${v}${suffix}`;
+      body = `${roundPaisa(abs / base, "half-up", precision)}${suffix}`;
+      break;
     }
   }
-  return `${sign}${symbol}${symbolSpacing}${roundPaisa(abs, "half-up", precision)}`;
+  if (body === undefined) {
+    body = `${roundPaisa(abs, "half-up", precision)}`;
+  }
+  const digits = devanagari ? toDevanagariDigits(body) : body;
+  const withSymbol = symbolPosition === "prefix"
+    ? `${symbol}${symbolSpacing}${digits}`
+    : `${digits}${symbolSpacing}${symbol}`;
+  return `${sign}${withSymbol}`;
 }
 
-/** Strip an NPR-style symbol (any of the supported presets) from a string. */
+/**
+ * Strip an NPR-style symbol (any of the supported presets) from a string.
+ * Only standalone symbols are removed — text that merely contains the same
+ * letters (`"Bars"`, `"रुपैयाँ"`) is left untouched.
+ */
 export function stripNprSymbol(s: string): string {
   return s
-    .replace(/Rs\.?/gi, "")
-    .replace(/रु\.?|रू\.?/g, "")
-    .replace(/₨|NPR/gi, "")
+    .replace(/(?<![A-Za-z])Rs\.?(?![A-Za-z])/gi, "")
+    .replace(/रु\.?(?![\u0900-\u0965\u0970-\u097F])/g, "")
+    .replace(/रू\.?(?![\u0900-\u0965\u0970-\u097F])/g, "")
+    .replace(/₨/g, "")
+    .replace(/(?<![A-Za-z])NPR(?![A-Za-z])/gi, "")
     .trim();
 }

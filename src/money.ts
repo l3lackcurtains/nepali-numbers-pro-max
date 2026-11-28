@@ -20,6 +20,7 @@ import {
   formatNPRDevanagari,
   type FormatNprOptions,
 } from "./currency.js";
+import { roundRationalToInt, toDecimalRatio } from "./decimal.js";
 import { parseAmount } from "./parse.js";
 import {
   paisaToRupee,
@@ -48,7 +49,11 @@ export class NepaliMoney {
 
   /** Construct from integer paisa (BigInt or number). */
   static fromPaisa(paisa: bigint | number): NepaliMoney {
-    return new NepaliMoney(typeof paisa === "bigint" ? paisa : BigInt(paisa));
+    if (typeof paisa === "bigint") return new NepaliMoney(paisa);
+    if (!Number.isInteger(paisa)) {
+      throw new RangeError(`fromPaisa: expected an integer number of paisa, got ${paisa}`);
+    }
+    return new NepaliMoney(BigInt(paisa));
   }
 
   /** Construct by parsing a formatted string ("Rs. 1,234.56", "रु. १२३४"). */
@@ -80,7 +85,13 @@ export class NepaliMoney {
 
   /** Structured `{ rupee, paisa, negative }` split. */
   split(): ReturnType<typeof splitRupeePaisa> {
-    return splitRupeePaisa(this.rupees);
+    const negative = this.paisa < 0n;
+    const abs = negative ? -this.paisa : this.paisa;
+    return {
+      rupee: abs / 100n,
+      paisa: Number(abs % 100n),
+      negative,
+    };
   }
 
   // ---------- Arithmetic (immutable) ----------
@@ -99,17 +110,19 @@ export class NepaliMoney {
     if (!Number.isFinite(factor)) {
       throw new RangeError("multiply: non-finite factor");
     }
-    // Multiply in rupee-space; paisa rounding handled via half-up.
-    const r = paisaToRupee(this.paisa) * factor;
-    return new NepaliMoney(rupeeToPaisa(r));
+    // The multiplication runs in paisa space with exact BigInt maths, so
+    // large amounts keep every paisa instead of drifting through a float.
+    const { numerator, denominator } = toDecimalRatio(factor);
+    return new NepaliMoney(roundRationalToInt(this.paisa * numerator, denominator, "half-up"));
   }
 
   divide(divisor: number): NepaliMoney {
     if (!Number.isFinite(divisor) || divisor === 0) {
       throw new RangeError(`divide: invalid divisor ${divisor}`);
     }
-    const r = paisaToRupee(this.paisa) / divisor;
-    return new NepaliMoney(rupeeToPaisa(r));
+    // Exact BigInt division in paisa space, rounded half-up to the paisa.
+    const { numerator, denominator } = toDecimalRatio(divisor);
+    return new NepaliMoney(roundRationalToInt(this.paisa * denominator, numerator, "half-up"));
   }
 
   negate(): NepaliMoney {

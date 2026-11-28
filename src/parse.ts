@@ -35,12 +35,15 @@ const NE_WORD_TO_VALUE: ReadonlyMap<string, bigint> = (() => {
   NEPALI_ONES.forEach((w, i) => {
     if (w) m.set(w, BigInt(i));
   });
-  // hundred
+  // hundred — "सय" is the generated form, "सौ" the Sanskritic spelling
   m.set(NEPALI_HUNDRED, 100n);
+  m.set("सौ", 100n);
   // scales
   for (const s of SCALES) {
     m.set(s.nameNe, 10n ** BigInt(s.power));
   }
+  // "खरब" is a common alternative spelling of "खर्ब" (kharab)
+  m.set("खरब", 10n ** 11n);
   return m;
 })();
 
@@ -60,22 +63,35 @@ const EN_WORD_TO_VALUE: ReadonlyMap<string, bigint> = (() => {
 /**
  * Parse Nepali words into a BigInt value. Handles "र" connectors, leading
  * `ऋणात्मक` for negatives, embedded ASCII/Devanagari digits, and the rupaiyaa /
- * paisa / matra labels (which are stripped with their associated values).
+ * paisa / matra labels.
  *
- * For currency strings with both rupee + paisa, use `parseNepaliCurrencyWords`
- * which returns a structured `{rupee, paisa}` instead.
+ * Both spellings of hundred are accepted (`सय` and `सौ`), as is `खरब` for
+ * `खर्ब` (kharab).
+ *
+ * Currency text is read at **whole-rupee** granularity: the paisa part is a
+ * fraction of a rupee and cannot be represented by a BigInt rupee amount, so
+ * parsing stops at the paisa label. Use `parseNepaliCurrencyWords` to get the
+ * `{rupee, paisa}` split instead.
  *
  * @example
  * parseNepaliWords("एक करोड पच्चीस लाख")  // 12500000n
  * parseNepaliWords("दुई हजार एक सय पच्चीस") // 2125n
+ * parseNepaliWords("एक सौ पच्चीस")        // 125n
+ * parseNepaliWords("एक हजार रुपैयाँ पच्चीस पैसा मात्र") // 1000n
  */
 export function parseNepaliWords(input: string): bigint {
-  return parseWordsCore(input, NE_WORD_TO_VALUE, [NEGATIVE_NE], ["र"]);
+  return parseWordsCore(input, NE_WORD_TO_VALUE, [NEGATIVE_NE], ["र"], RUPEE_WORD_NE);
 }
 
 /** Parse English (Indian-system) words into a BigInt value. */
 export function parseEnglishWordsNepaliSystem(input: string): bigint {
-  return parseWordsCore(input.toLowerCase(), EN_WORD_TO_VALUE, [NEGATIVE_EN], ["and"]);
+  return parseWordsCore(
+    input.toLowerCase(),
+    EN_WORD_TO_VALUE,
+    [NEGATIVE_EN],
+    ["and"],
+    RUPEE_WORD_EN,
+  );
 }
 
 function parseWordsCore(
@@ -83,9 +99,15 @@ function parseWordsCore(
   table: ReadonlyMap<string, bigint>,
   negatives: string[],
   connectors: string[],
+  rupeeWord: string,
 ): bigint {
+  // Currency text ("… रुपैयाँ … पैसा मात्र") is read at whole-rupee
+  // granularity: the paisa part is a fraction of a rupee and cannot be
+  // represented by a BigInt rupee amount, so only the rupee part is read.
+  const rupeeIdx = input.indexOf(rupeeWord);
+  const source = rupeeIdx >= 0 ? input.slice(0, rupeeIdx) : input;
   // Tokenize on whitespace, hyphens, commas. Strip empty.
-  const rawTokens = input
+  const rawTokens = source
     .replace(/[,،।]/g, " ")
     .replace(/-/g, " ")
     .split(/\s+/)
@@ -121,6 +143,13 @@ function parseWordsCore(
   let any = false;
 
   for (const tok of rawTokens) {
+    // A paisa label can only show up when the text has no rupee label; the
+    // words before it are a paisa amount, which a rupee parser cannot
+    // represent — stop there instead of reporting a wrong rupee value.
+    if (tok === PAISA_WORD_NE || tok === PAISA_WORD_EN) {
+      current = 0n;
+      break;
+    }
     if (ignore.has(tok)) continue;
     // Embedded numerals (e.g., "२५ लाख")
     if (/^[\d०-९]+$/.test(tok)) {
@@ -160,7 +189,15 @@ export function parseNepaliCurrencyWords(input: string): {
   paisa: number;
   negative: boolean;
 } {
-  return parseCurrencyWordsCore(input, RUPEE_WORD_NE, PAISA_WORD_NE, NE_WORD_TO_VALUE, [NEGATIVE_NE], ["र"]);
+  return parseCurrencyWordsCore(
+    input,
+    RUPEE_WORD_NE,
+    PAISA_WORD_NE,
+    NE_WORD_TO_VALUE,
+    [NEGATIVE_NE],
+    ["र"],
+    "parseNepaliCurrencyWords",
+  );
 }
 
 /** Parse English (Indian-system) currency words into structured rupee + paisa. */
@@ -176,6 +213,7 @@ export function parseEnglishCurrencyWordsNepaliSystem(input: string): {
     EN_WORD_TO_VALUE,
     [NEGATIVE_EN],
     ["and"],
+    "parseEnglishCurrencyWordsNepaliSystem",
   );
 }
 
@@ -186,13 +224,14 @@ function parseCurrencyWordsCore(
   table: ReadonlyMap<string, bigint>,
   negatives: string[],
   connectors: string[],
+  fnName: string,
 ): { rupee: bigint; paisa: number; negative: boolean } {
   const rupeeIdx = input.indexOf(rupeeWord);
   const paisaIdx = input.indexOf(paisaWord);
 
   if (rupeeIdx === -1 && paisaIdx === -1) {
     // No labels — treat whole input as rupees.
-    const r = parseWordsCore(input, table, negatives, connectors);
+    const r = parseWordsCore(input, table, negatives, connectors, rupeeWord);
     return { rupee: r < 0n ? -r : r, paisa: 0, negative: r < 0n };
   }
 
@@ -208,16 +247,22 @@ function parseCurrencyWordsCore(
   }
 
   const rupeeVal = rupeePart.trim()
-    ? parseWordsCore(rupeePart, table, negatives, connectors)
+    ? parseWordsCore(rupeePart, table, negatives, connectors, rupeeWord)
     : 0n;
   const paisaVal = paisaPart.trim()
-    ? parseWordsCore(paisaPart, table, negatives, connectors)
+    ? parseWordsCore(paisaPart, table, negatives, connectors, paisaWord)
     : 0n;
 
   const negative = rupeeVal < 0n || paisaVal < 0n;
+  const paisaMagnitude = paisaVal < 0n ? -paisaVal : paisaVal;
+  if (paisaMagnitude > 99n) {
+    throw new RangeError(
+      `${fnName}: paisa must be between 0 and 99, got ${paisaMagnitude.toString()}`,
+    );
+  }
   return {
     rupee: rupeeVal < 0n ? -rupeeVal : rupeeVal,
-    paisa: Number(paisaVal < 0n ? -paisaVal : paisaVal),
+    paisa: Number(paisaMagnitude),
     negative,
   };
 }
@@ -253,10 +298,12 @@ export function parseAmount(raw: string): ParsedAmount {
   let negative = false;
   if (s.startsWith("(") && s.endsWith(")")) {
     negative = true;
-    s = s.slice(1, -1);
+    s = s.slice(1, -1).trim();
   }
   if (s.startsWith("-")) {
-    negative = !negative;
+    // A minus sign always means "negative" — it must not cancel out the
+    // accounting-style parentheses of "(-100)".
+    negative = true;
     s = s.slice(1);
   } else if (s.startsWith("+")) {
     s = s.slice(1);

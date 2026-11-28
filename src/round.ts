@@ -12,6 +12,13 @@
  * splitRupeePaisa(1234.56)        // { rupee: 1234n, paisa: 56, negative: false }
  */
 
+import {
+  formatDecimalParts,
+  roundDecimalParts,
+  roundRationalToInt,
+  toDecimalParts,
+  toDecimalRatio,
+} from "./decimal.js";
 import type { RoundingMode, RupeePaisa } from "./types.js";
 import { ensureFiniteNumber } from "./util.js";
 
@@ -21,9 +28,22 @@ const SCALE = 100n; // 1 rupee = 100 paisa
  * Round `amount` (rupees) to a given decimal precision.
  * Default precision = 2 (paisa). Default mode = `"half-up"`.
  *
+ * Rounding is **decimal-exact**: the number is read through its shortest
+ * decimal representation (`String(amount)`), so `1.005` rounds to `1.01`
+ * instead of the `1.00` that naive `Math.round(x * 100)` produces (the
+ * binary value of `1.005` is `1.00499999999999989…`). `rupeeToPaisa` and
+ * `parseAmount` use the same semantics, so formatting and parsing agree.
+ *
+ * Modes (applied to the absolute value, then re-signed):
+ * - `"half-up"`   — ties away from zero (the invoicing convention)
+ * - `"half-down"` — ties toward zero
+ * - `"half-even"` — ties to the nearest even digit (banker's rounding)
+ * - `"ceil"` / `"floor"` — toward +∞ / −∞
+ * - `"trunc"`     — toward zero
+ *
  * @example
  * roundPaisa(123.456)               // 123.46
- * roundPaisa(123.455, "half-even")  // 123.46  (.455 → .46 because 4 is even-banker round)
+ * roundPaisa(123.455, "half-even")  // 123.46  (tie → the even last digit, 6)
  * roundPaisa(123.4)                 // 123.4
  */
 export function roundPaisa(
@@ -35,39 +55,10 @@ export function roundPaisa(
   if (precision < 0 || !Number.isInteger(precision)) {
     throw new RangeError(`roundPaisa: precision must be a non-negative integer, got ${precision}`);
   }
-  const factor = Math.pow(10, precision);
-  const scaled = amount * factor;
-  let rounded: number;
-  switch (mode) {
-    case "half-up":
-      rounded = scaled >= 0
-        ? Math.floor(scaled + 0.5)
-        : -Math.floor(-scaled + 0.5);
-      break;
-    case "half-down":
-      rounded = scaled >= 0
-        ? Math.ceil(scaled - 0.5)
-        : -Math.ceil(-scaled - 0.5);
-      break;
-    case "half-even": {
-      const floor = Math.floor(scaled);
-      const diff = scaled - floor;
-      if (diff < 0.5) rounded = floor;
-      else if (diff > 0.5) rounded = floor + 1;
-      else rounded = floor % 2 === 0 ? floor : floor + 1;
-      break;
-    }
-    case "ceil":
-      rounded = Math.ceil(scaled);
-      break;
-    case "floor":
-      rounded = Math.floor(scaled);
-      break;
-    case "trunc":
-      rounded = Math.trunc(scaled);
-      break;
-  }
-  return rounded / factor;
+  const original = toDecimalParts(amount);
+  const parts = roundDecimalParts(original, precision, mode);
+  const value = Number(formatDecimalParts(parts, precision));
+  return original.negative && value === 0 ? -0 : value;
 }
 
 /**
@@ -84,14 +75,16 @@ export function roundToScale(amount: number, scale: number, mode: RoundingMode =
 
 /**
  * Convert a rupee amount (number) into BigInt paisa, exact to the paisa.
- * Uses round-half-up for sub-paisa noise.
+ * Uses the same decimal-exact semantics as `roundPaisa` (so `1.005` → `101n`,
+ * matching `parseAmount("1.005")`).
  */
 export function rupeeToPaisa(rupee: number): bigint {
   ensureFiniteNumber(rupee, "rupeeToPaisa");
-  const sign = rupee < 0 ? -1n : 1n;
-  const abs = Math.abs(rupee);
-  const paisa = Math.round(abs * 100);
-  return sign * BigInt(paisa);
+  const parts = toDecimalParts(rupee);
+  const magnitude = BigInt(parts.int + parts.frac);
+  const denominator = 10n ** BigInt(parts.frac.length);
+  const signed = parts.negative ? -magnitude : magnitude;
+  return roundRationalToInt(signed * SCALE, denominator, "half-up");
 }
 
 /** Convert BigInt paisa back into a rupee `number` (lossy for huge values). */
@@ -128,19 +121,30 @@ export function subtractAmount(a: number, b: number): number {
   return paisaToRupee(rupeeToPaisa(a) - rupeeToPaisa(b));
 }
 
-/** Multiply rupee amount by a scalar factor; result is rounded to paisa. */
+/**
+ * Multiply rupee amount by a scalar factor; result is rounded to paisa.
+ * The multiplication is done in paisa space (exact BigInt math), so no
+ * binary drift can creep into the result.
+ */
 export function multiplyAmount(a: number, factor: number, mode: RoundingMode = "half-up"): number {
   ensureFiniteNumber(a, "multiplyAmount");
   ensureFiniteNumber(factor, "multiplyAmount");
-  return roundPaisa(a * factor, mode);
+  const { numerator, denominator } = toDecimalRatio(factor);
+  const paisa = rupeeToPaisa(a);
+  return paisaToRupee(roundRationalToInt(paisa * numerator, denominator, mode));
 }
 
-/** Divide rupee amount by a scalar; result is rounded to paisa. */
+/**
+ * Divide rupee amount by a scalar; result is rounded to paisa.
+ * The division is done in paisa space (exact BigInt math).
+ */
 export function divideAmount(a: number, divisor: number, mode: RoundingMode = "half-up"): number {
   ensureFiniteNumber(a, "divideAmount");
   ensureFiniteNumber(divisor, "divideAmount");
   if (divisor === 0) throw new RangeError("divideAmount: divisor is zero");
-  return roundPaisa(a / divisor, mode);
+  const { numerator, denominator } = toDecimalRatio(divisor);
+  const paisa = rupeeToPaisa(a);
+  return paisaToRupee(roundRationalToInt(paisa * denominator, numerator, mode));
 }
 
 /**

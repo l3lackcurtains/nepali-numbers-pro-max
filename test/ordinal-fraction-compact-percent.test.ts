@@ -22,7 +22,10 @@ describe("ordinals", () => {
   });
 
   it("Nepali high uses suffix", () => {
-    expect(toNepaliOrdinal(11)).toBe("एघारऔँ");
+    // Cardinals ending in "र" contract to "रौँ" (एघार → एघारौँ).
+    expect(toNepaliOrdinal(11)).toBe("एघारौँ");
+    expect(toNepaliOrdinal(12)).toBe("बाह्रौँ");
+    expect(toNepaliOrdinal(21)).toBe("एक्काइसऔँ");
   });
 
   it("English suffix", () => {

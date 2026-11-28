@@ -23,7 +23,7 @@ const COMPACT_EN: ReadonlyArray<[number, string, string]> = [
   [1e9, " arab", "Ar"],
   [1e7, " crore", "Cr"],
   [1e5, " lakh", "L"],
-  [1e3, "K", "K"],
+  [1e3, " thousand", "K"],
 ];
 
 /** Compact suffixes — Nepali Devanagari. */
@@ -55,6 +55,7 @@ export interface CompactOptions {
  * formatCompactEnglish(125000)            // "1.3L"
  * formatCompactEnglish(2_50_00_000)       // "2.5Cr"
  * formatCompactEnglish(2_50_00_000, { long: true })  // "2.5 crore"
+ * formatCompactEnglish(1234, { long: true })         // "1.2 thousand"
  */
 export function formatCompactEnglish(value: number, options: CompactOptions = {}): string {
   const { precision = 1, long = false } = options;

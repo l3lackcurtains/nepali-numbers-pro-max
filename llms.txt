@@ -33,7 +33,7 @@
 4. **Money internally uses signed BigInt paisa**. `.rupees` accessor returns `number` (lossy past ~90 trillion).
 5. **Rounding default = `"half-up"`**. Use `"half-even"` (banker's) for tax/accounting.
 6. **Parsers accept Devanagari + ASCII + mixed scripts + accounting parens + NPR symbol prefix**. Errors via thrown `TypeError`/`RangeError`. Soft variants exist: `safeParseAmount`, `isValidAmount`.
-7. **Number range**: integer values up to **10²¹ (दश महाशंख)** supported via BigInt. `number` inputs limited to safe integer range.
+7. **Number range**: integer values up to **10²¹ − 1** supported via BigInt (`दश महाशंख` = 10²⁰; the ladder tops out at महाशंख = 10¹⁹). Larger values throw a `RangeError`. `number` inputs limited to safe integer range.
 
 ## Type signatures (verbatim)
 

@@ -39,7 +39,7 @@ The complete Nepali number toolkit. **Devanagari ↔ ASCII digits, Indian-style 
 ## ✨ Highlights
 
 - 🇳🇵 **Nepal-first** — NPR currency, paisa precision, Indian numbering, Devanagari I/O
-- 📜 **Full word coverage** — `एक` to `महाशंख` (10²¹), `one` to `mahashankh`, in both languages
+- 📜 **Full word coverage** — `एक` to `महाशंख` (10¹⁹), `one` to `mahashankh`, in both languages
 - 🔁 **Round-trip parsing** — `toNepaliWords` ⟷ `parseNepaliWords` (no other npm package does this for Nepali)
 - 💰 **Paisa-safe arithmetic** — BigInt-backed, no `0.1 + 0.2 = 0.30000000000000004`
 - 📐 **Indian 3-2-2 grouping** — `1,23,45,67,890` not `1,234,567,890`
@@ -69,7 +69,7 @@ yarn add nepali-numbers-pro-max
 bun add nepali-numbers-pro-max
 ```
 
-Works with **Node ≥ 14**, modern browsers, Deno, Bun, Cloudflare Workers, Vercel Edge.
+Works with **Node ≥ 22**, modern browsers, Deno, Bun, Cloudflare Workers, Vercel Edge.
 
 ---
 
@@ -181,7 +181,7 @@ formatNPRCompact(150_000);                   // "Rs. 1.5L"
 
 ## 📝 Number → Words
 
-Up to **10²¹ (महाशंख)** via BigInt internally.
+Up to **10²¹ − 1** via BigInt internally (the ladder tops out at महाशंख = 10¹⁹; `दश महाशंख` = 10²⁰). Larger values throw a `RangeError`.
 
 ```ts
 toNepaliWords(0);                           // "शून्य"
@@ -330,7 +330,7 @@ decimalToNepaliFraction(0.42);           // null
 // Ordinals
 toNepaliOrdinal(1);                      // "पहिलो"
 toNepaliOrdinal(10);                     // "दशौँ"
-toNepaliOrdinal(11);                     // "एघारऔँ"
+toNepaliOrdinal(11);                     // "एघारौँ"
 toEnglishOrdinal(21);                    // "21st"
 toEnglishOrdinal(113);                   // "113th"
 ```
@@ -399,6 +399,8 @@ Options: `{ separator?: string, decimal?: string }`.
 | `toEnglishCurrencyWordsWithoutOnly(amount)` | drops `only` suffix |
 | `toEnglishCurrencyWordsBare(amount)` | no `rupees`/`paisa` labels |
 | `toChequeStyleEnglish(amount)` | capitalized cheque-style |
+| `toNepaliCurrencyWordsWithSymbol(amount, symbol?)` | `"रु. … रुपैयाँ … मात्र"` — cheque format |
+| `toEnglishCurrencyWordsWithSymbol(amount, symbol?)` | `"Rs. … rupees … only"` |
 
 </details>
 
@@ -455,7 +457,7 @@ Rounding modes: `"half-up" \| "half-even" \| "half-down" \| "ceil" \| "floor" \|
 | `fractionToNepaliWords(num, den)` | `आधा`, `तीन चौथाइ` |
 | `fractionToEnglishWords(num, den)` | `half`, `three quarters` |
 | `decimalToNepaliFraction(v, tol?)` | `आधा` for 0.5, `null` if no match |
-| `toNepaliOrdinal(n)` | `पहिलो`, `दोस्रो`, `एघारऔँ` |
+| `toNepaliOrdinal(n)` | `पहिलो`, `दोस्रो`, `एघारौँ` |
 | `toEnglishOrdinal(n)` | `1st`, `2nd`, `113th` |
 
 </details>
@@ -500,6 +502,23 @@ Rounding modes: `"half-up" \| "half-even" \| "half-down" \| "ceil" \| "floor" \|
 | `AND_NE`, `AND_EN` | `"र"` / `"and"` |
 | `NEPALI_ORDINALS_LOW` | irregular 1-10 |
 | `NEPALI_FRACTIONS_TABLE` | curated fraction words |
+
+</details>
+
+<details open>
+<summary><strong>TypeScript types</strong></summary>
+
+```ts
+import type {
+  NprSymbol,        // "रु." | "Rs." | "NPR" | "रू" | "₨" | custom string
+  NumberScale,      // one rung of the Indian scale ladder (nameNe / nameEn)
+  RoundingMode,     // "half-up" | "half-down" | "half-even" | "ceil" | "floor" | "trunc"
+  DigitScript,      // "ascii" | "devanagari"
+  RupeePaisa,       // { rupee: bigint, paisa: number, negative: boolean }
+  CompactOptions,
+  PercentOptions,
+} from "nepali-numbers-pro-max";
+```
 
 </details>
 
@@ -571,7 +590,7 @@ total.formatNPR();   // "Rs. 77.19"  — exact, no FP error
 
 ## 📐 Range & Accuracy
 
-- **Words generation** supports up to **10²¹ (दश महाशंख)** via BigInt internally.
+- **Words generation** supports up to **10²¹ − 1** (`दश महाशंख` = 10²⁰) via BigInt internally.
 - **Money arithmetic** uses **signed BigInt paisa** — no precision loss.
 - **`number` rupee accessor** is lossy past `Number.MAX_SAFE_INTEGER / 100` ≈ 90 trillion rupees. For larger values, use `.paisa` directly.
 - **Rounding** defaults to **half-up** (Nepali invoicing convention). Use `"half-even"` for accounting-grade tax math.
