@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.1.0](https://github.com/l3lackcurtains/nepali-numbers-pro-max/compare/v2.0.0...v2.1.0) (2026-11-28)
+
+
+### Features
+
+* add currency words with symbol functions for Nepali and English ([39ed931](https://github.com/l3lackcurtains/nepali-numbers-pro-max/commit/39ed93105b5b0ca07b3b307f1126b3f11bbc9f7b))
+* enhance release script with detailed usage instructions and preflight checks ([d168800](https://github.com/l3lackcurtains/nepali-numbers-pro-max/commit/d1688001a9510b7a063cb898c903f2f01b0f271e))
+* modernize toolchain and fix correctness issues for 2026-2027 ([4fa33b5](https://github.com/l3lackcurtains/nepali-numbers-pro-max/commit/4fa33b5994463c6d49daeec2663595b2099839d2))
+
 ## [2.0.0] - 2026-11-28
 
 > **Major release.** Money arithmetic is now decimal-exact, so results can differ by one paisa from the previous binary-float behaviour — the new results are the correct ones. Read the *Changed (BREAKING)* list below before upgrading.
